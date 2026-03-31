@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 type Code = {
   quote: string;
@@ -11,13 +11,33 @@ type Code = {
 export default function Home() {
   const [code, setCode] = useState<Code | null>(null);
   const [loading, setLoading] = useState(false);
+  const [bgUrl, setBgUrl] = useState<string | null>(null);
+
+  const fetchBackground = useCallback(async () => {
+    try {
+      const res = await fetch("/api/background");
+      const data = await res.json();
+      if (data.url) setBgUrl(data.url);
+    } catch {
+      // Keep existing background on error
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchBackground();
+  }, [fetchBackground]);
 
   const fetchCode = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/code");
-      const data = await res.json();
-      setCode(data);
+      const [codeRes, bgRes] = await Promise.all([
+        fetch("/api/code"),
+        fetch("/api/background"),
+      ]);
+      const codeData = await codeRes.json();
+      setCode(codeData);
+      const bgData = await bgRes.json();
+      if (bgData.url) setBgUrl(bgData.url);
     } catch {
       setCode({
         quote: "Something went wrong. Try again.",
@@ -28,9 +48,18 @@ export default function Home() {
     }
   }, []);
 
+  const defaultBg =
+    "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=1920&q=80";
+  const bg = bgUrl || defaultBg;
+
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-6">
-      <main className="w-full max-w-xl">
+    <div
+      className="min-h-screen flex flex-col items-center justify-center p-6 relative bg-cover bg-center bg-no-repeat transition-[background-image] duration-700"
+      style={{
+        backgroundImage: `linear-gradient(rgba(0,0,0,0.35), rgba(0,0,0,0.35)), url(${bg})`,
+      }}
+    >
+      <main className="w-full max-w-xl relative z-10">
         <h1 className="text-xl font-medium text-center text-neutral-600 dark:text-neutral-400 mb-10">
           Motivational Code Generator
         </h1>
@@ -46,7 +75,7 @@ export default function Home() {
                 &ldquo;{code.quote}&rdquo;
               </p>
               {code.author && (
-                <p className="mt-4 text-sm text-neutral-500 dark:text-neutral-450">
+                <p className="mt-4 text-sm text-neutral-500 dark:text-neutral-400">
                   — {code.author}
                 </p>
               )}
